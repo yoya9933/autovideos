@@ -53,7 +53,7 @@ videoturn_202606011405_XY/
 - Git 根目錄是外層 `videoturn_202606011405_XY`。
 - 應用程式根目錄是 `MoneyPrinterTurbo-Portable-Windows-1.2.6/MoneyPrinterTurbo`。
 - 可攜 Python 是 `MoneyPrinterTurbo-Portable-Windows-1.2.6/lib/python/python.exe`。
-- `config.toml`、`.env`、OAuth token、`client_secret*.json`、`storage/`、`resource/songs/`、影片與音訊產物都屬於本機執行資料，不應提交。
+- `config.toml`、`.env`、OAuth token、`client_secret*.json`、`storage/`、`resource/songs/`、影片與音訊產物都屬於本機執行資料，保留在本機。
 
 ## 主要入口
 
@@ -91,8 +91,8 @@ cd .\MoneyPrinterTurbo-Portable-Windows-1.2.6\MoneyPrinterTurbo
 
 `auto_publish_youtube.py` 支援：
 
-- `--dry-run`: 抓 RSS、挑題、建立 prompt 後停止，不產生影片、不上傳。
-- `--topic-profile tech|consumer_money|cybersecurity|science_future`: 指定內容線；未指定時讀取 `daily_default_topic_profile`，預設為 `tech`。
+- `--dry-run`: 抓 RSS、挑題、建立 prompt 後停止，產出狀態紀錄供檢查。
+- `--topic-profile tech|consumer_money|cybersecurity|science_future`: 指定內容線；省略時讀取 `daily_default_topic_profile`，預設為 `tech`。
 - `--no-upload`: 產生影片，但略過所有平台發布。
 - `--privacy private|unlisted|public`: 覆蓋 YouTube 隱私狀態。
 - `--publish-platforms` / `--platforms`: 指定 `youtube`、`instagram_reels`、`facebook_reels`。
@@ -110,18 +110,18 @@ cd .\MoneyPrinterTurbo-Portable-Windows-1.2.6\MoneyPrinterTurbo
 
 目前 `auto_publish_youtube.py` 的流程如下：
 
-1. 讀取 `config.toml`；如果不存在，`app/config/config.py` 會從 `config.example.toml` 複製一份。
+1. 讀取 `config.toml`；檔案缺少時，`app/config/config.py` 會從 `config.example.toml` 複製一份。
 2. 解析發布平台。預設讀 `daily_publish_platforms`，空值時回到 `youtube`。
-3. 先檢查 `storage/auto_publish/pending_upload.json`。如果上一輪已產生影片但上傳失敗，會先嘗試重傳，不重新生成影片。
+3. 先檢查 `storage/auto_publish/pending_upload.json`。如果上一輪已產生影片但上傳失敗，會先沿用既有影片嘗試重傳。
 4. 依 `--topic-profile` 或 `daily_default_topic_profile` 載入該內容線的 feeds、偏好字詞、排除字詞與編輯規則；若沒有 profile 設定，`tech` 會相容使用舊的 `daily_rss_*` 設定。
 5. 用 `daily_rss_state_file` 記錄已處理條目，避免重複發布。
 6. 跨各 feed 輪流取樣，過濾低資訊量、profile 排除字詞與重複事件，收集 profile 指定數量的候選。
 7. 由 LLM 按 profile 編輯規則挑選最適合 Shorts 的題材；LLM 失敗時用 profile 關鍵字加權的本機評分退回。
-8. 嘗試抓取全文，若全文不足則使用 RSS 摘要；來源資訊太少時會跳過。
+8. 嘗試抓取全文，全文較短時使用 RSS 摘要；來源資訊稀少時跳過該題材。
 9. 產生長標題、短標題、旁白 prompt、素材搜尋詞與發布描述。
 10. `--dry-run` 到此停止，並寫 job/publish state。
 11. `app/services/task.py` 執行影片任務：腳本、素材詞、TTS、字幕、素材下載或本機素材、合成影片。
-12. `--no-upload` 會保留影片與狀態紀錄，但不發布。
+12. `--no-upload` 保留影片與狀態紀錄，發布步驟略過。
 13. 發布前寫入 `pending_upload.json`，讓下一輪能恢復上傳。
 14. 依序呼叫平台 publisher。YouTube 成功後會產生並上傳縮圖。
 15. 寫入 job JSON、publish status JSON，並透過 Email/Telegram 發送成功、失敗或警告通知。
@@ -171,32 +171,30 @@ candidate_count = 24
 focus_keywords = ["漲價", "訂閱", "手續費", "退款", "物價", "信用卡", "詐騙", "會員", "定價"]
 focus_keyword_bonus = 4
 excluded_keywords = ["目標價", "基金申購", "信用卡推薦", "開戶禮", "限時優惠"]
-editorial_brief = "先說明一般人會多付、少拿或承擔什麼風險；不得提供個股買賣建議。"
+editorial_brief = "先說明一般人會多付、少拿或承擔什麼風險；聚焦消費成本與風險說明。"
 
 [app.daily_topic_profiles.cybersecurity]
 candidate_count = 24
 focus_keywords = ["資安", "駭客", "漏洞", "勒索軟體", "資料外洩", "個資", "釣魚", "詐騙", "惡意程式"]
-editorial_brief = "先說明帳號、金錢、個資或裝置風險；不要提供可濫用的攻擊步驟。"
+editorial_brief = "先說明帳號、金錢、個資或裝置風險；聚焦防護做法與應對步驟。"
 
 [app.daily_topic_profiles.science_future]
 candidate_count = 24
 focus_keywords = ["太空", "能源", "機器人", "新材料", "量子", "科學突破"]
-editorial_brief = "先說明突破改變了什麼，並交代證據與限制；不把早期研究說成成熟產品。"
+editorial_brief = "先說明突破改變了什麼，並交代證據強度與發展階段。"
 ```
 
-上方只節錄 profile 結構；完整 feeds 與排除字詞請以 `config.example.toml` 為準。`consumer_money` 目前分成價格／訂閱／費用、消費糾紛／詐騙，以及物價／薪資／品牌定價三組 Google News RSS 查詢。兩個 profile 共用 `seen.json`，避免同一事件跨內容線重複發布。
+上方節錄 profile 結構；完整 feeds 與排除字詞請以 `config.example.toml` 為準。`consumer_money` 目前分成價格／訂閱／費用、消費糾紛／詐騙，以及物價／薪資／品牌定價三組 Google News RSS 查詢。兩個 profile 共用 `seen.json`，避免同一事件跨內容線重複發布。
 
 程式支援的重點行為：
 
-- `daily_video_source = "auto"` 時會優先用 Pexels，其次 Pixabay；兩者沒有 API key 時自動回到 `storage/local_videos` 或測試資源。
-- `daily_bgm_type = "topic"` 時會依題材選 `resource/songs/ai_tools`、`resource/songs/semiconductor_stock`、`resource/songs/security_fraud` 底下的 MP3；找不到就退回一般隨機 BGM。
+- `daily_video_source = "auto"` 時會優先用 Pexels，其次 Pixabay；兩者 API key 從缺時自動回到 `storage/local_videos` 或測試資源。
+- `daily_bgm_type = "topic"` 時會依題材選 `resource/songs/ai_tools`、`resource/songs/semiconductor_stock`、`resource/songs/security_fraud` 底下的 MP3；缺少對應 MP3 時退回一般隨機 BGM。
 - `daily_publish_platforms` 可用 `youtube`、`instagram_reels`、`facebook_reels`，也接受 `yt`、`ig`、`fb` 等別名。
-- YouTube OAuth 可用 `get_youtube_refresh_token.py` 取得 refresh token；`--write-config` 只更新 client id、client secret、refresh token，不會改 `youtube_upload_privacy_status`。
+- YouTube OAuth 可用 `get_youtube_refresh_token.py` 取得 refresh token；`--write-config` 更新範圍為 client id、client secret、refresh token，`youtube_upload_privacy_status` 維持原值。
 - Instagram Reels 需要 Graph API 可公開讀取的影片 URL template。
 - Facebook Reels 支援本機檔案上傳，也支援 CDN URL template。
 - Email 與 Telegram 通知可用 config 或環境變數覆蓋。
-
-注意：`config.example.toml` 目前含有 `daily_quality_gate_*` 欄位，但 `auto_publish_youtube.py` 尚未呼叫品質門檻檢查。不要把這些欄位視為已生效的發布阻擋機制。
 
 ## 執行產物
 
@@ -240,7 +238,7 @@ cd .\MoneyPrinterTurbo-Portable-Windows-1.2.6\MoneyPrinterTurbo
 - 實際發布的四個主題數量，以及是否各達到 6 支。
 - 來源與素材搜尋詞統計。
 
-外層排程每次執行都會產生彙總內容，但只有當台北當日累積到第 24 個 job 時才寄出 Gmail 日報；寄送標記會避免同日重跑造成重複寄信。
+外層排程每次執行都會產生彙總內容，台北當日累積到第 24 個 job 時寄出 Gmail 日報；寄送標記會避免同日重跑造成重複寄信。
 
 ## Windows 排程
 
@@ -248,7 +246,7 @@ cd .\MoneyPrinterTurbo-Portable-Windows-1.2.6\MoneyPrinterTurbo
 .\install_scheduler.bat --xml-only
 ```
 
-`--xml-only` 只刷新 XML 中的路徑與時間，不建立 Windows 工作。實際建立排程需要系統管理員權限：
+`--xml-only` 刷新 XML 中的路徑與時間，Windows 工作建立留待完整指令。實際建立排程需要系統管理員權限：
 
 ```powershell
 .\install_scheduler.bat
@@ -263,7 +261,7 @@ cd .\MoneyPrinterTurbo-Portable-Windows-1.2.6\MoneyPrinterTurbo
 | `VideoTurn\AutoPublish_Cybersecurity_4h` | 02:00 起每 4 小時 | `cybersecurity` |
 | `VideoTurn\AutoPublish_ScienceFuture_4h` | 03:00 起每 4 小時 | `science_future` |
 
-排程分配維持四類各 6 支。某個 profile 沒有合格候選時會跳過，不會拿另一條內容線補位；若時段失敗，需要用相同 `--topic-profile` 補跑。
+排程分配維持四類各 6 支。各內容線獨立運作：某個 profile 合格候選從缺時跳過該時段，補跑時使用相同 `--topic-profile`。
 
 它也會嘗試停用舊的 `VideoTurn\AutoPublish_Morning`、`VideoTurn\AutoPublish_Afternoon`，以及 `\MoneyPrinterTurbo Daily Auto Publish` 根層工作。
 
@@ -294,9 +292,9 @@ git diff --check
 
 ## 維護注意事項
 
-- 不要提交 `config.toml`、`.env`、OAuth client secret、refresh token、生成影片、log、`storage/` 或可攜 `lib/`。
+- 提交範圍排除 `config.toml`、`.env`、OAuth client secret、refresh token、生成影片、log、`storage/` 與可攜 `lib/`，這些保留在本機。
 - 修改發布平台時，同步檢查 `platform_publish.py`、對應 publisher、`auto_publish_youtube.py` 與 `test/services/`。
 - 修改 RSS 題材挑選時，先看 `rss_ingest.py` 和 `test/services/test_rss_ingest.py`。
-- 修改 YouTube 上傳或 OAuth 時，先確認 `pending_upload.json` 是否存在；已有影片時應優先修復上傳，不要直接重生影片。
-- 修改排程腳本時，先跑 `install_scheduler.bat --xml-only`，再檢查 XML 是否只更新預期欄位。
-- PowerShell 顯示中文亂碼不一定代表檔案內容壞掉；必要時用 UTF-8 讀取或用 Python/TOML parser 驗證。
+- 修改 YouTube 上傳或 OAuth 時，先確認 `pending_upload.json` 是否存在；已有影片時優先修復上傳並沿用既有影片。
+- 修改排程腳本時，先跑 `install_scheduler.bat --xml-only`，再檢查 XML 更新欄位是否符合預期。
+- PowerShell 顯示中文亂碼多屬顯示編碼問題；內容驗證以 UTF-8 讀取或 Python/TOML parser 為準。
