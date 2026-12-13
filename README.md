@@ -120,7 +120,7 @@ cd .\MoneyPrinterTurbo-Portable-Windows-1.2.6\MoneyPrinterTurbo
 8. 嘗試抓取全文，全文較短時使用 RSS 摘要；來源資訊稀少時跳過該題材。
 9. 產生長標題、短標題、旁白 prompt、素材搜尋詞與發布描述。
 10. `--dry-run` 到此停止，並寫 job/publish state。
-11. `app/services/task.py` 執行影片任務：腳本、素材詞、TTS、字幕、素材下載或本機素材、合成影片。
+11. `app/services/task.py` 執行影片任務：腳本、素材詞、TTS、字幕、素材下載或本機素材、產出成片。
 12. `--no-upload` 保留影片與狀態紀錄，發布步驟略過。
 13. 發布前寫入 `pending_upload.json`，讓下一輪能恢復上傳。
 14. 依序呼叫平台 publisher。YouTube 成功後會產生並上傳縮圖。
