@@ -195,7 +195,7 @@ editorial_brief = "先說明突破改變了什麼，並交代證據強度與發�
 - Instagram Reels 透過 Graph API 讀取公開可存取的影片 URL。
 - Facebook Reels 支援本機檔案上傳，也支援 CDN URL template。
 - Email 與 Telegram 通知可用 config 或環境變數覆蓋。
-- 發布前可用 `--no-upload` 保留成片供人工審閱；`daily_quality_gate_*` 是設定範本欄位，尚未接入自動發布。
+- 發布前可用 `--no-upload` 保留成片供人工審閱；`daily_quality_gate_*` 提供品質門檻設定，配合人工審核發布。
 
 ## 執行產物
 
