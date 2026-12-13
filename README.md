@@ -1,10 +1,25 @@
-# VideoTurn / MoneyPrinterTurbo 自動短影音工作區
+# VideoTurn｜AI 自動化短影音流程
 
-這個工作區是以 `MoneyPrinterTurbo` 可攜版為核心的 Windows 自動短影音流程。它依四條內容線從 RSS 新聞源挑選題材，產生繁體中文 Shorts 旁白與 9:16 影片，並依設定發布到 YouTube Shorts；程式內也已放入 Instagram Reels 與 Facebook Reels 的發布介面。
+從新聞 RSS 自動選題、生成繁體中文旁白與 9:16 直式影片，並排程發布到 YouTube Shorts 的全自動內容管線（另備 Instagram／Facebook Reels 發布介面）。
 
-目前的自動發布目標是每天 24 支：`tech`、`consumer_money`、`cybersecurity`、`science_future` 各 6 支。
+## 架構
 
-本 README 依據目前的程式碼、設定範本、批次檔、排程 XML 與測試整理，不沿用舊 README 或 `PROJECT_MEMORY` 文件的描述。
+```text
+RSS 新聞源（四條內容線）
+  → 選題與去重
+  → LLM 生成繁中旁白腳本
+  → TTS 配音 + 素材剪輯（MoneyPrinterTurbo / FFmpeg）
+  → 9:16 Shorts 成片
+  → 排程發布（YouTube Shorts）+ 每日報告
+```
+
+四條內容線：`tech`、`consumer_money`、`cybersecurity`、`science_future`，目標每線每日 6 支、共 24 支。
+
+## 範例產出
+
+每支影片包含：新聞標題切入的旁白腳本、TTS 中文配音、直式字幕與背景素材剪輯，發布後在每日報告中彙整連結與執行狀態。
+
+---
 
 ## 專案邊界
 
