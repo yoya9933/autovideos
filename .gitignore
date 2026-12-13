@@ -59,3 +59,5 @@ test_*.py
 !**/test/test_auto_publish_youtube.py
 !**/test/services/test_*.py
 streamlit.log
+.vscode/
+.codex-generated-skills/
