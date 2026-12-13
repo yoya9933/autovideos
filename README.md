@@ -1,6 +1,6 @@
 # VideoTurn｜AI 自動化短影音流程
 
-從新聞 RSS 自動選題、生成繁體中文旁白與 9:16 直式影片，並排程發布到 YouTube Shorts 的全自動內容管線（另備 Instagram／Facebook Reels 發布介面）。
+將新聞 RSS 轉成繁體中文旁白與 9:16 直式影片的自動化流程。完成平台設定後可排程發布至 YouTube Shorts，也提供 Instagram／Facebook Reels 發布介面。
 
 ## 架構
 
@@ -48,7 +48,7 @@ videoturn_202606011405_XY/
       └─ storage/
 ```
 
-重要邊界：
+執行路徑與本機資料：
 
 - Git 根目錄是外層 `videoturn_202606011405_XY`。
 - 應用程式根目錄是 `MoneyPrinterTurbo-Portable-Windows-1.2.6/MoneyPrinterTurbo`。
@@ -192,9 +192,10 @@ editorial_brief = "先說明突破改變了什麼，並交代證據強度與發�
 - `daily_bgm_type = "topic"` 時會依題材選 `resource/songs/ai_tools`、`resource/songs/semiconductor_stock`、`resource/songs/security_fraud` 底下的 MP3；缺少對應 MP3 時退回一般隨機 BGM。
 - `daily_publish_platforms` 可用 `youtube`、`instagram_reels`、`facebook_reels`，也接受 `yt`、`ig`、`fb` 等別名。
 - YouTube OAuth 可用 `get_youtube_refresh_token.py` 取得 refresh token；`--write-config` 更新範圍為 client id、client secret、refresh token，`youtube_upload_privacy_status` 維持原值。
-- Instagram Reels 需要 Graph API 可公開讀取的影片 URL template。
+- Instagram Reels 透過 Graph API 讀取公開可存取的影片 URL。
 - Facebook Reels 支援本機檔案上傳，也支援 CDN URL template。
 - Email 與 Telegram 通知可用 config 或環境變數覆蓋。
+- 發布前可用 `--no-upload` 保留成片供人工審閱；`daily_quality_gate_*` 是設定範本欄位，尚未接入自動發布。
 
 ## 執行產物
 
