@@ -1,136 +1,165 @@
-# VideoTurn｜AI 自動化短影音流程
+<div align="center">
 
-將新聞 RSS 轉成繁體中文旁白與 9:16 直式影片的自動化流程。完成平台設定後可排程發布至 YouTube Shorts，也提供 Instagram／Facebook Reels 發布介面。
+# 🎬 VideoTurn｜AI 自動化短影音流程
 
-## 架構
+**將新聞 RSS 轉為繁體中文旁白、字幕與 9:16 直式短影音的端對端自動化流水線**
 
-```text
-RSS 新聞源（四條內容線）
-  → 選題與去重
-  → LLM 生成繁中旁白腳本
-  → TTS 配音 + 素材剪輯（MoneyPrinterTurbo / FFmpeg）
-  → 9:16 Shorts 成片
-  → 排程發布（YouTube Shorts）+ 每日報告
-```
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![MoviePy](https://img.shields.io/badge/MoviePy-2.1.2-FF6F00)](https://zulko.github.io/moviepy/)
+[![FFmpeg](https://img.shields.io/badge/FFmpeg-Portable-007808?logo=ffmpeg&logoColor=white)](https://ffmpeg.org/)
+[![Platform](https://img.shields.io/badge/Platform-Windows_Scheduler-0078D6?logo=windows&logoColor=white)](#windows-排程)
+[![Shorts](https://img.shields.io/badge/Output-YouTube_Shorts_%7C_Reels-FF0000?logo=youtube&logoColor=white)](#自動發布流程)
 
-四條內容線：`tech`、`consumer_money`、`cybersecurity`、`science_future`，目標每線每日 6 支、共 24 支。
-
-## 範例產出
-
-每支影片包含：新聞標題切入的旁白腳本、TTS 中文配音、直式字幕與背景素材剪輯，發布後在每日報告中彙整連結與執行狀態。
+</div>
 
 ---
 
-## 專案邊界
+## ✨ 專案簡介與核心亮點
+
+**VideoTurn** 是一套以 Windows 可攜環境與 [MoneyPrinterTurbo](MoneyPrinterTurbo-Portable-Windows-1.2.6/MoneyPrinterTurbo/) 為核心的 AI 短影音自動化系統。系統會定時抓取多源新聞 RSS，依主題編輯規則進行去重與選題，由 LLM 生成繁體中文旁白腳本，搭配 Edge TTS / Azure 配音、背景音樂與素材剪輯產出 9:16 直式影片，並支援排程發布至 **YouTube Shorts**、**Instagram Reels** 與 **Facebook Reels**，最後彙整每日執行報告。
+
+| 面向 | 特色說明 |
+| :--- | :--- |
+| 📰 **四條內容線並行** | 內建 `tech`、`consumer_money`、`cybersecurity`、`science_future` 四大主題設定，目標每線每日 6 支、共 24 支短影音 |
+| 🧠 **智慧選題與去重** | 跨 RSS 源輪流取樣，結合 `seen.json` 跨主題去重、排除字詞過濾、LLM 編輯評分與本機關鍵字備援機制 |
+| 🎥 **全自動 9:16 成片** | 整合 LLM 腳本生成、TTS 中文配音、字幕生成、Pexels / Pixabay / 本機素材剪輯與主題式 BGM 挑選 |
+| 📤 **多平台發布與斷點續傳** | 支援 YouTube Shorts（含縮圖上傳）、Instagram Reels、Facebook Reels，並透過 `pending_upload.json` 支援失敗重傳 |
+| 📊 **日報與監控通知** | 自動記錄每次 job 與發布狀態 JSON，支援 Email / Telegram 通知與 `daily_job_report.py` 每日彙整報告 |
+| 🔌 **Web / API 模式** | 內建 FastAPI 介面（預設 `http://127.0.0.1:8080/docs`），提供影片、音訊、字幕、任務查詢與素材管理 API |
+
+---
+
+## 🏗️ 系統架構
 
 ```text
-videoturn_202606011405_XY/
-├─ README.md
-├─ run_daily_auto_publish.bat
-├─ install_scheduler.bat
-├─ update_and_run.bat
-├─ task_tech_4h.xml
-├─ task_consumer_4h.xml
-├─ task_cybersecurity_4h.xml
-├─ task_science_future_4h.xml
-└─ MoneyPrinterTurbo-Portable-Windows-1.2.6/
-   ├─ lib/python/python.exe
-   ├─ lib/ffmpeg/...
-   ├─ lib/imagemagic/...
-   └─ MoneyPrinterTurbo/
-      ├─ auto_publish_youtube.py
-      ├─ daily_job_report.py
-      ├─ get_youtube_refresh_token.py
-      ├─ config.example.toml
-      ├─ app/
-      ├─ test/
-      ├─ resource/
-      └─ storage/
+RSS 新聞源（四條內容線：tech / consumer_money / cybersecurity / science_future）
+  → 跨源取樣、關鍵字篩選與 seen.json 去重
+  → LLM 選題與繁體中文旁白腳本生成（含本機關鍵字評分退回）
+  → TTS 配音 + 字幕 + 主題 BGM + 素材剪輯（MoneyPrinterTurbo / MoviePy / FFmpeg）
+  → 9:16 直式 Shorts 成片
+  → 排程發布（YouTube Shorts / Instagram Reels / Facebook Reels）+ 每日報告與通知
 ```
 
-執行路徑與本機資料：
+### 範例產出
 
-- Git 根目錄是外層 `videoturn_202606011405_XY`。
-- 應用程式根目錄是 `MoneyPrinterTurbo-Portable-Windows-1.2.6/MoneyPrinterTurbo`。
-- 可攜 Python 是 `MoneyPrinterTurbo-Portable-Windows-1.2.6/lib/python/python.exe`。
-- `config.toml`、`.env`、OAuth token、`client_secret*.json`、`storage/`、`resource/songs/`、影片與音訊產物都屬於本機執行資料，保留在本機。
+每支影片包含：新聞標題切入的繁體中文旁白腳本、TTS 中文配音、直式字幕與背景素材剪輯；發布後會在每日報告中彙整影片連結、主題分布與執行狀態。
 
-## 主要入口
+---
 
-### 每日自動流程
+## 🚀 快速開始
 
-```powershell
-.\run_daily_auto_publish.bat
-```
+### 1. 準備本機設定
 
-這個批次檔會：
+首次執行時，若 `MoneyPrinterTurbo-Portable-Windows-1.2.6/MoneyPrinterTurbo/config.toml` 不存在，`app/config/config.py` 會自動從 `config.example.toml` 複製建立。請依需求填入 LLM API key、素材 API key、YouTube OAuth 或通知設定（`config.toml` 與 `.env` 已排除於 Git 之外）。
 
-- 設定可攜 FFmpeg 與 ImageMagick 路徑。
-- 進入 `MoneyPrinterTurbo` 應用目錄。
-- 用可攜 Python 執行 `auto_publish_youtube.py`。
-- 把批次檔輸出寫到 `storage/auto_publish/logs/bat_YYYYMMDD.log`。
+### 2. 執行試跑（Dry Run）
 
-可把參數直接傳給 Python 腳本：
+使用外層批次檔會自動設定可攜 FFmpeg 與 ImageMagick 路徑，並以可攜 Python 執行 `auto_publish_youtube.py`：
 
 ```powershell
+# 預設內容線試跑（僅抓 RSS、挑題、建 prompt，不產片也不上傳）
 .\run_daily_auto_publish.bat --dry-run
+
+# 指定內容線試跑
 .\run_daily_auto_publish.bat --dry-run --topic-profile consumer_money
 .\run_daily_auto_publish.bat --topic-profile cybersecurity
 .\run_daily_auto_publish.bat --topic-profile science_future
+
+# 產出成片但不上傳（供人工審閱）
 .\run_daily_auto_publish.bat --no-upload
+
+# 覆蓋 YouTube 隱私狀態或指定發布平台
 .\run_daily_auto_publish.bat --privacy unlisted
 .\run_daily_auto_publish.bat --publish-platforms youtube,facebook_reels
 ```
 
-### 直接執行 Python
+批次檔輸出會寫入 `storage/auto_publish/logs/bat_YYYYMMDD.log`。
+
+### 3. 直接執行 Python 或啟動 Web/API 模式
 
 ```powershell
+# 直接呼叫 auto_publish_youtube.py
 cd .\MoneyPrinterTurbo-Portable-Windows-1.2.6\MoneyPrinterTurbo
 ..\lib\python\python.exe auto_publish_youtube.py --dry-run
-```
 
-`auto_publish_youtube.py` 支援：
-
-- `--dry-run`: 抓 RSS、挑題、建立 prompt 後停止，產出狀態紀錄供檢查。
-- `--topic-profile tech|consumer_money|cybersecurity|science_future`: 指定內容線；省略時讀取 `daily_default_topic_profile`，預設為 `tech`。
-- `--no-upload`: 產生影片，但略過所有平台發布。
-- `--privacy private|unlisted|public`: 覆蓋 YouTube 隱私狀態。
-- `--publish-platforms` / `--platforms`: 指定 `youtube`、`instagram_reels`、`facebook_reels`。
-
-### Web/API 模式
-
-```powershell
-cd .\MoneyPrinterTurbo-Portable-Windows-1.2.6\MoneyPrinterTurbo
+# 啟動 FastAPI 服務（預設 Swagger 文件位於 http://127.0.0.1:8080/docs）
 ..\lib\python\python.exe main.py
 ```
 
-`main.py` 啟動 FastAPI，預設文件位置是 `http://127.0.0.1:8080/docs`。API 主要路由在 `app/controllers/v1/video.py` 與 `app/controllers/v1/llm.py`，包含影片、音訊、字幕、任務查詢、BGM、素材上傳與下載。
+`auto_publish_youtube.py` 常用參數：
 
-## 自動發布流程
+- `--dry-run`：抓 RSS、挑題、建立 prompt 後停止，產出狀態紀錄供檢查。
+- `--topic-profile tech|consumer_money|cybersecurity|science_future`：指定內容線；省略時讀取 `daily_default_topic_profile`（預設 `tech`）。
+- `--no-upload`：產生影片，但略過所有平台發布。
+- `--privacy private|unlisted|public`：覆蓋 YouTube 隱私狀態。
+- `--publish-platforms` / `--platforms`：指定 `youtube`、`instagram_reels`、`facebook_reels`（亦接受 `yt`、`ig`、`fb` 別名）。
 
-目前 `auto_publish_youtube.py` 的流程如下：
+`main.py` 啟動 FastAPI 後，主要 API 路由位於 `app/controllers/v1/video.py` 與 `app/controllers/v1/llm.py`，涵蓋影片、音訊、字幕、任務查詢、BGM、素材上傳與下載。
 
-1. 讀取 `config.toml`；檔案缺少時，`app/config/config.py` 會從 `config.example.toml` 複製一份。
-2. 解析發布平台。預設讀 `daily_publish_platforms`，空值時回到 `youtube`。
-3. 先檢查 `storage/auto_publish/pending_upload.json`。如果上一輪已產生影片但上傳失敗，會先沿用既有影片嘗試重傳。
-4. 依 `--topic-profile` 或 `daily_default_topic_profile` 載入該內容線的 feeds、偏好字詞、排除字詞與編輯規則；若沒有 profile 設定，`tech` 會相容使用舊的 `daily_rss_*` 設定。
-5. 用 `daily_rss_state_file` 記錄已處理條目，避免重複發布。
-6. 跨各 feed 輪流取樣，過濾低資訊量、profile 排除字詞與重複事件，收集 profile 指定數量的候選。
-7. 由 LLM 按 profile 編輯規則挑選最適合 Shorts 的題材；LLM 失敗時用 profile 關鍵字加權的本機評分退回。
-8. 嘗試抓取全文，全文較短時使用 RSS 摘要；來源資訊稀少時跳過該題材。
+---
+
+## 📁 專案目錄結構
+
+```text
+autovideos/
+├─ README.md
+├─ run_daily_auto_publish.bat        # 每日自動發布主入口（載入可攜環境並寫入 log）
+├─ install_scheduler.bat             # 建立／更新 Windows 工作排程
+├─ update_and_run.bat                # 更新並執行流程
+├─ task_tech_4h.xml                  # Windows 排程範本：tech（每 4 小時）
+├─ task_consumer_4h.xml              # Windows 排程範本：consumer_money（每 4 小時）
+├─ task_cybersecurity_4h.xml         # Windows 排程範本：cybersecurity（每 4 小時）
+├─ task_science_future_4h.xml        # Windows 排程範本：science_future（每 4 小時）
+├─ scripts/                          # 輔助腳本
+├─ PROJECT_MEMORY/                   # 專案維護記憶與紀錄
+└─ MoneyPrinterTurbo-Portable-Windows-1.2.6/
+   ├─ lib/python/python.exe          # 本機可攜 Python 3.11（不入版控）
+   ├─ lib/ffmpeg/...                 # 本機可攜 FFmpeg（不入版控）
+   ├─ lib/imagemagic/...             # 本機可攜 ImageMagick（不入版控）
+   └─ MoneyPrinterTurbo/
+      ├─ auto_publish_youtube.py     # 自動選題、產片與多平台發布主程式
+      ├─ daily_job_report.py         # 每日彙整報告與 Gmail 寄送
+      ├─ get_youtube_refresh_token.py# YouTube OAuth refresh token 取得工具
+      ├─ main.py                     # FastAPI 入口
+      ├─ config.example.toml         # 設定檔範例
+      ├─ pyproject.toml / requirements.txt
+      ├─ app/                        # 核心服務與 API 控制器
+      ├─ test/                       # 單元測試（含 test/services/）
+      ├─ resource/                   # 字體、BGM 等靜態資源
+      └─ storage/                    # 本機執行產物（不入版控）
+```
+
+> [!NOTE]
+> **執行路徑與本機資料邊界**：應用程式根目錄位於 `MoneyPrinterTurbo-Portable-Windows-1.2.6/MoneyPrinterTurbo`。`config.toml`、`.env`、OAuth token、`client_secret*.json`、`storage/`、`resource/songs/`、`lib/` 與生成的影音檔案均保留在本機，不納入 Git 版控。
+
+---
+
+## ⚙️ 自動發布流程
+
+`auto_publish_youtube.py` 的完整執行步驟：
+
+1. 讀取 `config.toml`；若檔案缺少，`app/config/config.py` 會從 `config.example.toml` 複製一份。
+2. 解析發布平台：預設讀 `daily_publish_platforms`，空值時退回 `youtube`。
+3. 檢查 `storage/auto_publish/pending_upload.json`；若上一輪已產生影片但上傳失敗，優先沿用既有影片嘗試重傳。
+4. 依 `--topic-profile` 或 `daily_default_topic_profile` 載入對應內容線的 feeds、偏好字詞、排除字詞與編輯規則；若無 profile 設定，`tech` 相容使用舊的 `daily_rss_*` 設定。
+5. 以 `daily_rss_state_file`（`seen.json`）記錄已處理條目，避免跨內容線重複發布同一事件。
+6. 跨各 feed 輪流取樣，過濾低資訊量、profile 排除字詞與重複事件，收集指定數量的候選題材。
+7. 由 LLM 依 profile 編輯規則挑選最適合 Shorts 的題材；LLM 失敗時以 profile 關鍵字加權的本機評分退回。
+8. 嘗試抓取全文，全文較短時使用 RSS 摘要；來源資訊過少時跳過該題材。
 9. 產生長標題、短標題、旁白 prompt、素材搜尋詞與發布描述。
-10. `--dry-run` 到此停止，並寫 job/publish state。
-11. `app/services/task.py` 執行影片任務：腳本、素材詞、TTS、字幕、素材下載或本機素材、產出成片。
-12. `--no-upload` 保留影片與狀態紀錄，發布步驟略過。
-13. 發布前寫入 `pending_upload.json`，讓下一輪能恢復上傳。
-14. 依序呼叫平台 publisher。YouTube 成功後會產生並上傳縮圖。
-15. 寫入 job JSON、publish status JSON，並透過 Email/Telegram 發送成功、失敗或警告通知。
+10. `--dry-run` 於此停止並寫入 job / publish state。
+11. 呼叫 `app/services/task.py` 執行影片任務：腳本、素材詞、TTS、字幕、素材下載或本機素材，合成直式成片。
+12. `--no-upload` 保留影片與狀態紀錄，略過發布步驟。
+13. 發布前寫入 `pending_upload.json`，確保上傳失敗時下一輪可恢復。
+14. 依序呼叫各平台 publisher；YouTube 上傳成功後會同步產生並上傳縮圖。
+15. 寫入 job JSON、publish status JSON，並透過 Email / Telegram 發送成功、失敗或警告通知。
 
-## 設定重點
+---
 
-主要設定位於 `MoneyPrinterTurbo/config.toml`。這個檔案可能含有 API key、OAuth refresh token、SMTP 密碼等祕密，已由 `.gitignore` 排除。
+## 🔧 設定重點
 
-常用欄位：
+主要設定檔為 `MoneyPrinterTurbo/config.toml`（完整欄位與 feeds 清單請參閱 `config.example.toml`）：
 
 ```toml
 [app]
@@ -184,44 +213,32 @@ focus_keywords = ["太空", "能源", "機器人", "新材料", "量子", "科�
 editorial_brief = "先說明突破改變了什麼，並交代證據強度與發展階段。"
 ```
 
-上方節錄 profile 結構；完整 feeds 與排除字詞請以 `config.example.toml` 為準。`consumer_money` 目前分成價格／訂閱／費用、消費糾紛／詐騙，以及物價／薪資／品牌定價三組 Google News RSS 查詢。兩個 profile 共用 `seen.json`，避免同一事件跨內容線重複發布。
+重點行為補充：
 
-程式支援的重點行為：
+- **素材來源**：`daily_video_source = "auto"` 優先使用 Pexels，其次 Pixabay；皆缺少 API key 時自動退回 `storage/local_videos` 或測試資源。
+- **主題 BGM**：`daily_bgm_type = "topic"` 會依題材選取 `resource/songs/ai_tools`、`resource/songs/semiconductor_stock`、`resource/songs/security_fraud` 底下的 MP3；缺少時退回隨機 BGM。
+- **YouTube OAuth**：可使用 `get_youtube_refresh_token.py` 取得 refresh token；`--write-config` 僅更新 client id、client secret 與 refresh token，保留既有 `youtube_upload_privacy_status`。
+- **Reels 發布**：Instagram Reels 透過 Graph API 讀取公開可存取影片 URL；Facebook Reels 支援本機檔案上傳與 CDN URL template。
+- **品質控管**：可搭配 `--no-upload` 與 `daily_quality_gate_*` 門檻設定，在發布前進行人工審閱。
+- **通知覆蓋**：Email 與 Telegram 通知皆支援由設定檔或環境變數覆蓋。
 
-- `daily_video_source = "auto"` 時會優先用 Pexels，其次 Pixabay；兩者 API key 從缺時自動回到 `storage/local_videos` 或測試資源。
-- `daily_bgm_type = "topic"` 時會依題材選 `resource/songs/ai_tools`、`resource/songs/semiconductor_stock`、`resource/songs/security_fraud` 底下的 MP3；缺少對應 MP3 時退回一般隨機 BGM。
-- `daily_publish_platforms` 可用 `youtube`、`instagram_reels`、`facebook_reels`，也接受 `yt`、`ig`、`fb` 等別名。
-- YouTube OAuth 可用 `get_youtube_refresh_token.py` 取得 refresh token；`--write-config` 更新範圍為 client id、client secret、refresh token，`youtube_upload_privacy_status` 維持原值。
-- Instagram Reels 透過 Graph API 讀取公開可存取的影片 URL。
-- Facebook Reels 支援本機檔案上傳，也支援 CDN URL template。
-- Email 與 Telegram 通知可用 config 或環境變數覆蓋。
-- 發布前可用 `--no-upload` 保留成片供人工審閱；`daily_quality_gate_*` 提供品質門檻設定，配合人工審核發布。
+---
 
-## 執行產物
+## 📦 執行產物與每日報告
 
-每日流程會主要寫入：
+每日流程產物寫入 `MoneyPrinterTurbo/storage/auto_publish/`：
 
 ```text
 MoneyPrinterTurbo/storage/auto_publish/
-├─ seen.json
-├─ pending_upload.json
-├─ jobs/
-├─ publish_status/
-├─ reports/
-└─ logs/
+├─ seen.json                # 已處理的 RSS entry id（自動管理保留期）
+├─ pending_upload.json      # 上傳失敗後的恢復資料，下一輪優先重傳
+├─ jobs/                    # 每次執行的題材、標題、影片路徑、狀態與來源稽核欄位
+├─ publish_status/          # 各平台發布結果、遠端 ID、錯誤與原始回應摘要
+├─ reports/                 # daily_job_report.py --save 產生的文字日報
+└─ logs/                    # daily_YYYY-MM-DD.log（保留 30 天）與 bat_YYYYMMDD.log
 ```
 
-用途：
-
-- `seen.json`: 已處理的 RSS entry id，保留期由程式管理。
-- `pending_upload.json`: 上傳失敗後的恢復資料。若存在，下一輪會先嘗試重傳。
-- `jobs/*.json`: 每次執行的題材、標題、影片路徑、成功狀態、錯誤階段與警告；另含 `topic_profile`、`source_title`、`source_url`、`source_feed` 供內容稽核。
-- `publish_status/*.json`: 各平台發布結果、遠端 ID、錯誤與原始回應摘要。
-- `logs/daily_YYYY-MM-DD.log`: loguru 寫入的每日應用 log，保留 30 天。
-- `logs/bat_YYYYMMDD.log`: 外層批次檔 stdout/stderr。
-- `reports/daily_YYYY-MM-DD.txt`: `daily_job_report.py --save` 產生的報告。
-
-## 每日報告
+### 產生與寄送每日報告
 
 ```powershell
 cd .\MoneyPrinterTurbo-Portable-Windows-1.2.6\MoneyPrinterTurbo
@@ -230,72 +247,58 @@ cd .\MoneyPrinterTurbo-Portable-Windows-1.2.6\MoneyPrinterTurbo
 ..\lib\python\python.exe daily_job_report.py --send-email --send-email-on-complete --expected-jobs 24
 ```
 
-報告會從 `jobs/` 與 `publish_status/` 彙整：
+報告會從 `jobs/` 與 `publish_status/` 彙整總 job 數、成功／失敗數、成功公開上傳的 YouTube video ID、失敗階段與錯誤摘要、疑似錯誤標題、四個主題實際發布數量（檢核是否各達 6 支），以及來源與素材搜尋詞統計。外層排程於台北當日累積至第 24 個 job 時自動寄出 Gmail 日報，並以寄送標記防止重複寄信。
 
-- 總 job 數、成功數、失敗數。
-- 成功公開上傳的 YouTube video id。
-- 失敗階段與錯誤摘要。
-- 疑似錯誤標題。
-- 實際發布的四個主題數量，以及是否各達到 6 支。
-- 來源與素材搜尋詞統計。
+---
 
-外層排程每次執行都會產生彙總內容，台北當日累積到第 24 個 job 時寄出 Gmail 日報；寄送標記會避免同日重跑造成重複寄信。
-
-## Windows 排程
+## ⏰ Windows 排程
 
 ```powershell
+# 僅刷新 XML 中的路徑與時間（不需管理員權限）
 .\install_scheduler.bat --xml-only
-```
 
-`--xml-only` 刷新 XML 中的路徑與時間，Windows 工作建立留待完整指令。實際建立排程需要系統管理員權限：
-
-```powershell
+# 正式建立排程（需系統管理員權限）
 .\install_scheduler.bat
 ```
 
-目前批次檔會建立：
-
-| 工作 | 時間 | Topic profile |
-|---|---:|---|
+| 工作名稱 | 排程時間 | Topic Profile |
+| :--- | :---: | :--- |
 | `VideoTurn\AutoPublish_Tech_4h` | 00:00 起每 4 小時 | `tech` |
 | `VideoTurn\AutoPublish_Consumer_4h` | 01:00 起每 4 小時 | `consumer_money` |
 | `VideoTurn\AutoPublish_Cybersecurity_4h` | 02:00 起每 4 小時 | `cybersecurity` |
 | `VideoTurn\AutoPublish_ScienceFuture_4h` | 03:00 起每 4 小時 | `science_future` |
 
-排程分配維持四類各 6 支。各內容線獨立運作：某個 profile 合格候選從缺時跳過該時段，補跑時使用相同 `--topic-profile`。
+各內容線獨立運作，維持四類各 6 支（共 24 支／日）；若某時段缺少合格候選則跳過，補跑時可指定相同 `--topic-profile`。安裝排程時亦會嘗試停用舊版 `VideoTurn\AutoPublish_Morning`、`VideoTurn\AutoPublish_Afternoon` 與 `\MoneyPrinterTurbo Daily Auto Publish`。
 
-它也會嘗試停用舊的 `VideoTurn\AutoPublish_Morning`、`VideoTurn\AutoPublish_Afternoon`，以及 `\MoneyPrinterTurbo Daily Auto Publish` 根層工作。
+---
 
-## 測試與檢查
+## 🧪 測試與維護注意事項
 
-測試放在 `MoneyPrinterTurbo/test/` 與 `MoneyPrinterTurbo/test/services/`。目前測試涵蓋 RSS 挑題、LLM provider 設定、素材下載、BGM 路徑安全、任務流程、通知、Facebook Reels、每日報告等。
-
-可用可攜 Python 執行：
+測試位於 `MoneyPrinterTurbo/test/` 與 `MoneyPrinterTurbo/test/services/`，涵蓋 RSS 挑題、LLM provider 設定、素材下載、BGM 路徑安全、任務流程、通知、Facebook Reels 與每日報告。
 
 ```powershell
 cd .\MoneyPrinterTurbo-Portable-Windows-1.2.6\MoneyPrinterTurbo
 $env:PYTHONIOENCODING = "utf-8"
+
+# 使用 unittest
 ..\lib\python\python.exe -m unittest discover -s test
-```
 
-若本機有 `pytest`，也可以跑：
-
-```powershell
+# 或使用 pytest
 ..\lib\python\python.exe -m pytest test
 ```
 
-提交前至少檢查：
+提交前檢查：
 
 ```powershell
 git status --short
 git diff --check
 ```
 
-## 維護注意事項
+### 維護注意事項
 
-- 提交範圍排除 `config.toml`、`.env`、OAuth client secret、refresh token、生成影片、log、`storage/` 與可攜 `lib/`，這些保留在本機。
+- 提交範圍排除 `config.toml`、`.env`、OAuth client secret、refresh token、生成影片、log、`storage/` 與可攜 `lib/`。
 - 修改發布平台時，同步檢查 `platform_publish.py`、對應 publisher、`auto_publish_youtube.py` 與 `test/services/`。
-- 修改 RSS 題材挑選時，先看 `rss_ingest.py` 和 `test/services/test_rss_ingest.py`。
-- 修改 YouTube 上傳或 OAuth 時，先確認 `pending_upload.json` 是否存在；已有影片時優先修復上傳並沿用既有影片。
-- 修改排程腳本時，先跑 `install_scheduler.bat --xml-only`，再檢查 XML 更新欄位是否符合預期。
-- PowerShell 顯示中文亂碼多屬顯示編碼問題；內容驗證以 UTF-8 讀取或 Python/TOML parser 為準。
+- 修改 RSS 題材挑選時，優先檢視 `rss_ingest.py` 與 `test/services/test_rss_ingest.py`。
+- 修改 YouTube 上傳或 OAuth 時，先確認 `pending_upload.json` 是否存在；已有成片時優先修復上傳並沿用既有影片。
+- 修改排程腳本時，先執行 `install_scheduler.bat --xml-only` 驗證 XML 更新欄位。
+- PowerShell 顯示中文亂碼多屬終端顯示編碼問題，內容驗證請以 UTF-8 讀取或 Python / TOML parser 為準。
